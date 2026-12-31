@@ -30,6 +30,7 @@ public final class SystemLockManager {
     public var onKeyDown: ((CapturedKeyEvent) -> Void)?
     public var onSpecialSystemKey: (() -> Void)?
     public var onParentExit: ((ExitReason) -> Void)?
+    public var onManualWindDown: (() -> Void)?
 
     public init() {}
 
@@ -180,6 +181,14 @@ public final class SystemLockManager {
                 return nil
             }
 
+            // Check parent manual wind-down shortcut (Ctrl + Option + Cmd + W)
+            if ExitDetector.isManualWindDownShortcut(keyCode: keyCode, character: character, modifiers: mods) {
+                DispatchQueue.main.async { [weak self] in
+                    self?.onManualWindDown?()
+                }
+                return nil
+            }
+
             heldKeyCodes.insert(keyCode)
             let simultaneous = max(1, heldKeyCodes.count)
 
@@ -227,6 +236,13 @@ public final class SystemLockManager {
                 ) {
                     DispatchQueue.main.async {
                         self.onParentExit?(reason)
+                    }
+                    return nil
+                }
+
+                if ExitDetector.isManualWindDownShortcut(keyCode: keyCode, character: char, modifiers: mods) {
+                    DispatchQueue.main.async {
+                        self.onManualWindDown?()
                     }
                     return nil
                 }

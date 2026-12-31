@@ -3,8 +3,8 @@ import AVFoundation
 import EthiCore
 
 /// Zero-dependency low-latency procedural audio synthesizer built on AVAudioEngine.
-/// Generates warm pentatonic marimba notes, bouncy boings, car vrooms/honks,
-/// sheep bleats, and playful animal sounds entirely in memory.
+/// Tuned for toddler ear safety with soft envelopes, gentle volume ceiling,
+/// wind-down softening, and soothing music-box lullaby chimes for the sleeping state.
 @MainActor
 public final class SoundEngine {
     private let engine = AVAudioEngine()
@@ -14,13 +14,21 @@ public final class SoundEngine {
     private var isStarted: Bool = false
 
     private var marimbaBuffers: [AVAudioPCMBuffer] = []
+    private var lullabyBuffers: [AVAudioPCMBuffer] = []
     private var effectBuffers: [PlayEffectKind: AVAudioPCMBuffer] = [:]
+    private var lullabyCursor: Int = 0
 
-    public var isMuted: Bool = false
-    public var volume: Float = 0.85 {
-        didSet {
-            engine.mainMixerNode.outputVolume = isMuted ? 0 : volume
-        }
+    public var isMuted: Bool = false {
+        didSet { updateMixerVolume() }
+    }
+
+    public var maxVolume: Float = 0.65 {
+        didSet { updateMixerVolume() }
+    }
+
+    /// 0.0 during storytime -> 1.0 during full wind-down (softens audio smoothly by 55%)
+    public var windDownAttenuation: Float = 0.0 {
+        didSet { updateMixerVolume() }
     }
 
     private let sampleRate: Double = 44100.0
@@ -38,8 +46,14 @@ public final class SoundEngine {
             engine.connect(player, to: engine.mainMixerNode, format: format)
             players.append(player)
         }
-        engine.mainMixerNode.outputVolume = volume
+        updateMixerVolume()
         startIfNeeded()
+    }
+
+    private func updateMixerVolume() {
+        let clampedMax = max(0.10, min(1.0, maxVolume))
+        let calmScale = 1.0 - (max(0.0, min(1.0, windDownAttenuation)) * 0.55)
+        engine.mainMixerNode.outputVolume = isMuted ? 0 : (clampedMax * calmScale)
     }
 
     public func startIfNeeded() {
@@ -48,7 +62,6 @@ public final class SoundEngine {
             try engine.start()
             isStarted = true
         } catch {
-            // Audio device unavailable (e.g., headless CI) — fail silently without crashing
             isStarted = false
         }
     }
@@ -64,14 +77,34 @@ public final class SoundEngine {
         startIfNeeded()
         guard isStarted, !marimbaBuffers.isEmpty else { return }
         let idx = KeyboardLayout.pentatonicNoteIndex(for: keyCode) % marimbaBuffers.count
-        playBuffer(marimbaBuffers[idx], gain: 0.72)
+        playBuffer(marimbaBuffers[idx], gain: 0.62)
+    }
+
+    /// Plays a warm two-note harmony for toddler palm smashes (calm piano/marimba feel).
+    public func playWarmChord(for keyCode: UInt16) {
+        guard !isMuted else { return }
+        startIfNeeded()
+        guard isStarted, marimbaBuffers.count >= 5 else { return }
+        let root = KeyboardLayout.pentatonicNoteIndex(for: keyCode) % (marimbaBuffers.count - 3)
+        playBuffer(marimbaBuffers[root], gain: 0.48)
+        playBuffer(marimbaBuffers[root + 2], gain: 0.42)
+    }
+
+    /// Soft hushed music-box twinkle played when keys are touched during the "All Done / Sleeping" phase.
+    public func playLullabyTwinkle() {
+        guard !isMuted else { return }
+        startIfNeeded()
+        guard isStarted, !lullabyBuffers.isEmpty else { return }
+        let buf = lullabyBuffers[lullabyCursor % lullabyBuffers.count]
+        lullabyCursor += 1
+        playBuffer(buf, gain: 0.34)
     }
 
     public func playEffect(_ effect: PlayEffectKind) {
         guard !isMuted else { return }
         startIfNeeded()
         guard isStarted, let buffer = effectBuffers[effect] else { return }
-        let gain: Float = effect == .letterJump ? 0.45 : 0.92
+        let gain: Float = effect == .letterJump ? 0.35 : 0.78
         playBuffer(buffer, gain: gain)
     }
 
@@ -87,20 +120,24 @@ public final class SoundEngine {
     // MARK: - Buffer Precomputation
 
     private func precomputeBuffers() {
-        // C major pentatonic across 3 octaves (always sounds joyful together!)
+        // Warm C major pentatonic across gentle mid-register octaves (never shrill)
         let freqs: [Double] = [
             261.63, 293.66, 329.63, 392.00, 440.00,
             523.25, 587.33, 659.25, 783.99, 880.00,
-            1046.50, 1174.66, 1318.51, 1567.98, 1760.00
+            1046.50, 1174.66, 1318.51, 783.99, 659.25
         ]
-        marimbaBuffers = freqs.map { synthesizeMarimba(freq: $0, duration: 0.36) }
+        marimbaBuffers = freqs.map { synthesizeWarmMarimba(freq: $0, duration: 0.44) }
 
-        effectBuffers[.letterJump] = synthesizeBoing(duration: 0.24)
+        // Twinkle / Brahms-inspired gentle lullaby music-box notes
+        let lullabyNotes: [Double] = [392.00, 329.63, 261.63, 293.66, 329.63, 261.63]
+        lullabyBuffers = lullabyNotes.map { synthesizeLullabyBox(freq: $0, duration: 0.85) }
+
+        effectBuffers[.letterJump] = synthesizeSoftHop(duration: 0.24)
         effectBuffers[.car] = synthesizeCarVroomHonk(duration: 0.95)
-        effectBuffers[.fireTruck] = synthesizeFireTruckSiren(duration: 1.05)
+        effectBuffers[.fireTruck] = synthesizeGentleFireTruck(duration: 1.0)
         effectBuffers[.bus] = synthesizeBusHonk(duration: 0.75)
         effectBuffers[.train] = synthesizeTrainWhistle(duration: 1.05)
-        effectBuffers[.sheep] = synthesizeSheepBleat(baseFreq: 255.0, duration: 0.72)
+        effectBuffers[.sheep] = synthesizeSheepBleat(baseFreq: 250.0, duration: 0.75)
         effectBuffers[.sheepFlock] = synthesizeSheepFlock(duration: 1.05)
         effectBuffers[.cow] = synthesizeCowMoo(duration: 0.95)
         effectBuffers[.duck] = synthesizeDuckQuack(duration: 0.65)
@@ -109,7 +146,7 @@ public final class SoundEngine {
         effectBuffers[.frog] = synthesizeFrogRibbit(duration: 0.60)
         effectBuffers[.lion] = synthesizeLionRoar(duration: 0.85)
         effectBuffers[.elephant] = synthesizeElephantTrumpet(duration: 0.92)
-        effectBuffers[.rainbowBurst] = synthesizeRainbowChime(duration: 0.85)
+        effectBuffers[.rainbowBurst] = synthesizeLullabyArpeggio(duration: 0.95)
     }
 
     private func makeBuffer(duration: Double, generator: (Double, Double) -> Double) -> AVAudioPCMBuffer {
@@ -119,32 +156,44 @@ public final class SoundEngine {
         let channel = buffer.floatChannelData![0]
         for i in 0..<Int(frameCount) {
             let t = Double(i) / sampleRate
-            let sample = max(-0.95, min(0.95, generator(t, duration)))
+            let sample = max(-0.90, min(0.90, generator(t, duration)))
             channel[i] = Float(sample)
         }
         return buffer
     }
 
-    private func synthesizeMarimba(freq: Double, duration: Double) -> AVAudioPCMBuffer {
+    private func synthesizeWarmMarimba(freq: Double, duration: Double) -> AVAudioPCMBuffer {
         makeBuffer(duration: duration) { t, dur in
-            let attack = min(1.0, t / 0.008)
-            let decay = exp(-t * 9.5)
-            let env = attack * decay * (1.0 - max(0.0, (t - (dur - 0.03)) / 0.03))
+            // Gentle attack avoids harsh clicks on toddler ears
+            let attack = min(1.0, t / 0.015)
+            let decay = exp(-t * 7.2)
+            let env = attack * decay * (1.0 - max(0.0, (t - (dur - 0.04)) / 0.04))
             let f1 = sin(2.0 * .pi * freq * t)
-            let f2 = 0.25 * sin(2.0 * .pi * freq * 3.98 * t) * exp(-t * 22.0)
-            let f3 = 0.12 * sin(2.0 * .pi * freq * 2.0 * t) * exp(-t * 14.0)
-            return (f1 + f2 + f3) * env * 0.45
+            let f2 = 0.18 * sin(2.0 * .pi * freq * 2.0 * t) * exp(-t * 14.0)
+            let f3 = 0.08 * sin(2.0 * .pi * freq * 3.98 * t) * exp(-t * 24.0)
+            return (f1 + f2 + f3) * env * 0.42
         }
     }
 
-    private func synthesizeBoing(duration: Double) -> AVAudioPCMBuffer {
+    private func synthesizeLullabyBox(freq: Double, duration: Double) -> AVAudioPCMBuffer {
+        makeBuffer(duration: duration) { t, dur in
+            let attack = min(1.0, t / 0.025)
+            let decay = exp(-t * 4.2)
+            let env = attack * decay * min(1.0, (dur - t) / 0.08)
+            let fundamental = sin(2.0 * .pi * freq * t)
+            let shimmer = 0.20 * sin(2.0 * .pi * freq * 2.0 * t) * exp(-t * 9.0)
+            return (fundamental + shimmer) * env * 0.34
+        }
+    }
+
+    private func synthesizeSoftHop(duration: Double) -> AVAudioPCMBuffer {
         var phase = 0.0
         return makeBuffer(duration: duration) { t, dur in
             let p = t / dur
-            let freq = 240.0 + 460.0 * sin(p * .pi * 0.85) + 45.0 * sin(t * 75.0)
+            let freq = 230.0 + 260.0 * sin(p * .pi * 0.85)
             phase += 2.0 * .pi * freq / self.sampleRate
-            let env = min(1.0, t / 0.01) * exp(-t * 7.5)
-            return sin(phase) * env * 0.4
+            let env = min(1.0, t / 0.018) * exp(-t * 8.0)
+            return sin(phase) * env * 0.32
         }
     }
 
@@ -152,93 +201,85 @@ public final class SoundEngine {
         var enginePhase = 0.0
         return makeBuffer(duration: duration) { t, _ in
             var sample = 0.0
-            // Part 1: Playful engine vroom (0.0 -> 0.52s)
             if t < 0.52 {
                 let p = t / 0.52
-                let freq = 75.0 + 130.0 * sin(p * .pi)
+                let freq = 75.0 + 115.0 * sin(p * .pi)
                 enginePhase += 2.0 * .pi * freq / self.sampleRate
-                let raw = sin(enginePhase) + 0.5 * sin(2 * enginePhase) + 0.3 * sin(3 * enginePhase)
-                let env = min(1.0, t / 0.04) * min(1.0, (0.52 - t) / 0.08)
-                sample += raw * env * 0.22
+                let raw = sin(enginePhase) + 0.45 * sin(2 * enginePhase) + 0.25 * sin(3 * enginePhase)
+                let env = min(1.0, t / 0.05) * min(1.0, (0.52 - t) / 0.08)
+                sample += raw * env * 0.20
             }
-            // Part 2: Double beep-beep horn (0.45..0.63 and 0.69..0.88)
-            let beep1 = (t >= 0.45 && t <= 0.63) ? sin((t - 0.45) / 0.18 * .pi) : 0.0
+            let beep1 = (t >= 0.46 && t <= 0.63) ? sin((t - 0.46) / 0.17 * .pi) : 0.0
             let beep2 = (t >= 0.69 && t <= 0.88) ? sin((t - 0.69) / 0.19 * .pi) : 0.0
             let hornEnv = max(beep1, beep2)
             if hornEnv > 0 {
-                let h1 = sin(2.0 * .pi * 440.0 * t) + 0.35 * sin(2.0 * .pi * 880.0 * t)
-                let h2 = sin(2.0 * .pi * 554.37 * t) + 0.35 * sin(2.0 * .pi * 1108.74 * t)
-                sample += (h1 + h2) * 0.2 * hornEnv
+                let h1 = sin(2.0 * .pi * 440.0 * t) + 0.25 * sin(2.0 * .pi * 880.0 * t)
+                let h2 = sin(2.0 * .pi * 554.37 * t) + 0.25 * sin(2.0 * .pi * 1108.74 * t)
+                sample += (h1 + h2) * 0.18 * hornEnv
             }
             return sample
         }
     }
 
-    private func synthesizeFireTruckSiren(duration: Double) -> AVAudioPCMBuffer {
+    /// Warm, gentle storybook fire-truck bell/two-tone chime (never shrill or startling).
+    private func synthesizeGentleFireTruck(duration: Double) -> AVAudioPCMBuffer {
         var phase = 0.0
         return makeBuffer(duration: duration) { t, dur in
-            // Classic wee-ooo siren
-            let sweep = 0.5 - 0.5 * cos(2.0 * .pi * 1.9 * t)
-            let freq = 520.0 + 360.0 * sweep
+            let sweep = 0.5 - 0.5 * cos(2.0 * .pi * 1.4 * t)
+            let freq = 440.0 + 210.0 * sweep
             phase += 2.0 * .pi * freq / self.sampleRate
-            let env = min(1.0, t / 0.04) * min(1.0, (dur - t) / 0.1)
-            let tone = sin(phase) + 0.25 * sin(2.0 * phase)
-            return tone * env * 0.28
+            let env = min(1.0, t / 0.06) * min(1.0, (dur - t) / 0.14)
+            let tone = sin(phase) + 0.18 * sin(2.0 * phase)
+            return tone * env * 0.22
         }
     }
 
     private func synthesizeBusHonk(duration: Double) -> AVAudioPCMBuffer {
         makeBuffer(duration: duration) { t, _ in
-            let b1 = (t >= 0.02 && t <= 0.28) ? min(1.0, (t - 0.02) / 0.02) * min(1.0, (0.28 - t) / 0.03) : 0.0
-            let b2 = (t >= 0.36 && t <= 0.68) ? min(1.0, (t - 0.36) / 0.02) * min(1.0, (0.68 - t) / 0.04) : 0.0
+            let b1 = (t >= 0.02 && t <= 0.28) ? min(1.0, (t - 0.02) / 0.03) * min(1.0, (0.28 - t) / 0.04) : 0.0
+            let b2 = (t >= 0.36 && t <= 0.68) ? min(1.0, (t - 0.36) / 0.03) * min(1.0, (0.68 - t) / 0.05) : 0.0
             let env = max(b1, b2)
-            let tone = sin(2.0 * .pi * 277.18 * t) + 0.9 * sin(2.0 * .pi * 349.23 * t)
-                + 0.3 * sin(2.0 * .pi * 554.37 * t)
-            return tone * env * 0.24
+            let tone = sin(2.0 * .pi * 277.18 * t) + 0.85 * sin(2.0 * .pi * 349.23 * t)
+                + 0.25 * sin(2.0 * .pi * 554.37 * t)
+            return tone * env * 0.21
         }
     }
 
     private func synthesizeTrainWhistle(duration: Double) -> AVAudioPCMBuffer {
         makeBuffer(duration: duration) { t, _ in
-            let w1 = (t >= 0.02 && t <= 0.38) ? min(1.0, (t - 0.02) / 0.04) * min(1.0, (0.38 - t) / 0.06) : 0.0
-            let w2 = (t >= 0.46 && t <= 0.98) ? min(1.0, (t - 0.46) / 0.04) * min(1.0, (0.98 - t) / 0.10) : 0.0
+            let w1 = (t >= 0.02 && t <= 0.38) ? min(1.0, (t - 0.02) / 0.05) * min(1.0, (0.38 - t) / 0.07) : 0.0
+            let w2 = (t >= 0.46 && t <= 0.98) ? min(1.0, (t - 0.46) / 0.05) * min(1.0, (0.98 - t) / 0.12) : 0.0
             let env = max(w1, w2)
-            // Warm minor-6th train chord
-            let chord = sin(2.0 * .pi * 587.33 * t)
-                + 0.85 * sin(2.0 * .pi * 739.99 * t)
-                + 0.7 * sin(2.0 * .pi * 880.0 * t)
-            return chord * env * 0.18
+            let chord = sin(2.0 * .pi * 523.25 * t)
+                + 0.80 * sin(2.0 * .pi * 659.25 * t)
+                + 0.65 * sin(2.0 * .pi * 783.99 * t)
+            return chord * env * 0.16
         }
     }
 
-    /// Synthesizes a funny, unmistakable sheep "Baaaa!" using vocal harmonics + 14Hz bleat vibrato.
     private func synthesizeSheepBleat(baseFreq: Double, duration: Double) -> AVAudioPCMBuffer {
         var phase = 0.0
         return makeBuffer(duration: duration) { t, dur in
             let p = t / dur
-            // Pitch starts slightly higher and gently drops with rapid bleating vibrato
-            let vibrato = sin(2.0 * .pi * 14.5 * t)
-            let freq = baseFreq * (1.12 - 0.22 * p) * (1.0 + 0.045 * vibrato)
+            let vibrato = sin(2.0 * .pi * 14.0 * t)
+            let freq = baseFreq * (1.10 - 0.20 * p) * (1.0 + 0.042 * vibrato)
             phase += 2.0 * .pi * freq / self.sampleRate
 
-            // Nasal "aa" vowel formant approximation via harmonic weighting
             let vocal = 0.55 * sin(phase)
                 + 0.65 * sin(2.0 * phase)
-                + 0.85 * sin(3.0 * phase)
-                + 0.55 * sin(4.0 * phase)
-                + 0.30 * sin(5.0 * phase)
-                + 0.15 * sin(6.0 * phase)
+                + 0.80 * sin(3.0 * phase)
+                + 0.50 * sin(4.0 * phase)
+                + 0.25 * sin(5.0 * phase)
 
-            // Amplitude tremolo gives the signature sheep "ba-a-a-a" flutter
-            let tremolo = 0.72 + 0.28 * sin(2.0 * .pi * 14.5 * t)
-            let env = min(1.0, t / 0.03) * min(1.0, (dur - t) / 0.12)
-            return vocal * tremolo * env * 0.19
+            let tremolo = 0.74 + 0.26 * sin(2.0 * .pi * 14.0 * t)
+            let env = min(1.0, t / 0.04) * min(1.0, (dur - t) / 0.14)
+            return vocal * tremolo * env * 0.18
         }
     }
 
     private func synthesizeSheepFlock(duration: Double) -> AVAudioPCMBuffer {
-        let mama = synthesizeSheepBleat(baseFreq: 235.0, duration: 0.70)
-        let lamb = synthesizeSheepBleat(baseFreq: 350.0, duration: 0.58)
+        let mama = synthesizeSheepBleat(baseFreq: 230.0, duration: 0.70)
+        let lamb = synthesizeSheepBleat(baseFreq: 335.0, duration: 0.58)
         let frameCount = AVAudioFrameCount(duration * sampleRate)
         let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: frameCount)!
         buffer.frameLength = frameCount
@@ -249,10 +290,10 @@ public final class SoundEngine {
 
         for i in 0..<Int(frameCount) {
             var v: Float = 0
-            if i < Int(mama.frameLength) { v += mSrc[i] * 0.85 }
+            if i < Int(mama.frameLength) { v += mSrc[i] * 0.82 }
             let li = i - lambOffset
-            if li >= 0 && li < Int(lamb.frameLength) { v += lSrc[li] * 0.85 }
-            dst[i] = max(-0.95, min(0.95, v))
+            if li >= 0 && li < Int(lamb.frameLength) { v += lSrc[li] * 0.82 }
+            dst[i] = max(-0.90, min(0.90, v))
         }
         return buffer
     }
@@ -261,11 +302,11 @@ public final class SoundEngine {
         var phase = 0.0
         return makeBuffer(duration: duration) { t, dur in
             let p = t / dur
-            let freq = 135.0 + 38.0 * sin(p * .pi) - 18.0 * p
+            let freq = 135.0 + 36.0 * sin(p * .pi) - 16.0 * p
             phase += 2.0 * .pi * freq / self.sampleRate
-            let vocal = 0.7 * sin(phase) + 0.8 * sin(2 * phase) + 0.55 * sin(3 * phase) + 0.25 * sin(4 * phase)
+            let vocal = 0.7 * sin(phase) + 0.75 * sin(2 * phase) + 0.5 * sin(3 * phase) + 0.2 * sin(4 * phase)
             let env = min(1.0, t / 0.10) * min(1.0, (dur - t) / 0.18)
-            return vocal * env * 0.24
+            return vocal * env * 0.22
         }
     }
 
@@ -276,11 +317,11 @@ public final class SoundEngine {
             let q2 = (t >= 0.31 && t <= 0.56) ? (t - 0.31) / 0.25 : -1.0
             let p = max(q1, q2)
             guard p >= 0 else { return 0 }
-            let freq = 390.0 - 110.0 * p
+            let freq = 380.0 - 105.0 * p
             phase += 2.0 * .pi * freq / self.sampleRate
-            let nasal = 0.4 * sin(phase) + 0.9 * sin(2 * phase) + 0.7 * sin(3 * phase) + 0.4 * sin(5 * phase)
+            let nasal = 0.4 * sin(phase) + 0.85 * sin(2 * phase) + 0.65 * sin(3 * phase) + 0.3 * sin(5 * phase)
             let env = sin(p * .pi)
-            return nasal * env * 0.22
+            return nasal * env * 0.20
         }
     }
 
@@ -291,11 +332,11 @@ public final class SoundEngine {
             let w2 = (t >= 0.29 && t <= 0.50) ? (t - 0.29) / 0.21 : -1.0
             let p = max(w1, w2)
             guard p >= 0 else { return 0 }
-            let freq = 310.0 * pow(0.45, p)
+            let freq = 300.0 * pow(0.45, p)
             phase += 2.0 * .pi * freq / self.sampleRate
-            let bark = sin(phase) + 0.6 * sin(2 * phase) + 0.3 * sin(3 * phase)
+            let bark = sin(phase) + 0.55 * sin(2 * phase) + 0.25 * sin(3 * phase)
             let env = sin(p * .pi) * exp(-p * 1.4)
-            return bark * env * 0.32
+            return bark * env * 0.28
         }
     }
 
@@ -303,16 +344,11 @@ public final class SoundEngine {
         var phase = 0.0
         return makeBuffer(duration: duration) { t, dur in
             let p = t / dur
-            let freq: Double
-            if p < 0.35 {
-                freq = 500.0 + (p / 0.35) * 340.0
-            } else {
-                freq = 840.0 - ((p - 0.35) / 0.65) * 360.0
-            }
+            let freq = p < 0.35 ? (480.0 + (p / 0.35) * 300.0) : (780.0 - ((p - 0.35) / 0.65) * 320.0)
             phase += 2.0 * .pi * freq / self.sampleRate
-            let tone = 0.8 * sin(phase) + 0.45 * sin(2 * phase) + 0.2 * sin(3 * phase)
-            let env = min(1.0, t / 0.05) * min(1.0, (dur - t) / 0.14)
-            return tone * env * 0.25
+            let tone = 0.8 * sin(phase) + 0.4 * sin(2 * phase) + 0.15 * sin(3 * phase)
+            let env = min(1.0, t / 0.06) * min(1.0, (dur - t) / 0.15)
+            return tone * env * 0.23
         }
     }
 
@@ -323,11 +359,11 @@ public final class SoundEngine {
             let r2 = (t >= 0.27 && t <= 0.48) ? (t - 0.27) / 0.21 : -1.0
             let p = max(r1, r2)
             guard p >= 0 else { return 0 }
-            let freq = 180.0 + 380.0 * p * p
+            let freq = 180.0 + 340.0 * p * p
             phase += 2.0 * .pi * freq / self.sampleRate
-            let croakPulse = 0.5 + 0.5 * sin(2.0 * .pi * 36.0 * t)
+            let croakPulse = 0.5 + 0.5 * sin(2.0 * .pi * 32.0 * t)
             let env = sin(p * .pi) * croakPulse
-            return (sin(phase) + 0.5 * sin(2 * phase)) * env * 0.30
+            return (sin(phase) + 0.45 * sin(2 * phase)) * env * 0.26
         }
     }
 
@@ -336,13 +372,13 @@ public final class SoundEngine {
         var noiseState: UInt64 = 0x123456789ABCDEF
         return makeBuffer(duration: duration) { t, dur in
             let p = t / dur
-            let freq = 145.0 - 45.0 * p + 12.0 * sin(2.0 * .pi * 18.0 * t)
+            let freq = 140.0 - 40.0 * p + 10.0 * sin(2.0 * .pi * 16.0 * t)
             phase += 2.0 * .pi * freq / self.sampleRate
             noiseState = noiseState &* 6364136223846793005 &+ 1
-            let noise = Double(Int64(bitPattern: noiseState) >> 33) / Double(1 << 30) * 0.18
-            let growl = sin(phase) + 0.6 * sin(2 * phase) + 0.4 * sin(3 * phase) + noise
-            let env = min(1.0, t / 0.07) * min(1.0, (dur - t) / 0.22)
-            return growl * env * 0.25
+            let noise = Double(Int64(bitPattern: noiseState) >> 33) / Double(1 << 30) * 0.14
+            let growl = sin(phase) + 0.55 * sin(2 * phase) + 0.35 * sin(3 * phase) + noise
+            let env = min(1.0, t / 0.08) * min(1.0, (dur - t) / 0.22)
+            return growl * env * 0.22
         }
     }
 
@@ -350,27 +386,27 @@ public final class SoundEngine {
         var phase = 0.0
         return makeBuffer(duration: duration) { t, dur in
             let p = t / dur
-            let freq = 260.0 + 420.0 * pow(sin(p * .pi * 0.78), 1.3) + 18.0 * sin(2.0 * .pi * 24.0 * t)
+            let freq = 250.0 + 360.0 * pow(sin(p * .pi * 0.78), 1.3) + 14.0 * sin(2.0 * .pi * 20.0 * t)
             phase += 2.0 * .pi * freq / self.sampleRate
-            let brass = sin(phase) + 0.75 * sin(2 * phase) + 0.55 * sin(3 * phase) + 0.35 * sin(4 * phase)
-            let env = min(1.0, t / 0.04) * min(1.0, (dur - t) / 0.15)
-            return brass * env * 0.20
+            let brass = sin(phase) + 0.65 * sin(2 * phase) + 0.45 * sin(3 * phase) + 0.25 * sin(4 * phase)
+            let env = min(1.0, t / 0.05) * min(1.0, (dur - t) / 0.16)
+            return brass * env * 0.18
         }
     }
 
-    private func synthesizeRainbowChime(duration: Double) -> AVAudioPCMBuffer {
-        let notes: [Double] = [523.25, 659.25, 783.99, 1046.50, 1318.51, 1567.98]
+    private func synthesizeLullabyArpeggio(duration: Double) -> AVAudioPCMBuffer {
+        let notes: [Double] = [392.00, 493.88, 587.33, 783.99]
         return makeBuffer(duration: duration) { t, _ in
             var sum = 0.0
             for (idx, freq) in notes.enumerated() {
-                let start = Double(idx) * 0.065
+                let start = Double(idx) * 0.11
                 if t >= start {
                     let lt = t - start
-                    let env = min(1.0, lt / 0.006) * exp(-lt * 6.5)
+                    let env = min(1.0, lt / 0.02) * exp(-lt * 4.5)
                     sum += sin(2.0 * .pi * freq * lt) * env
                 }
             }
-            return sum * 0.18
+            return sum * 0.16
         }
     }
 }

@@ -11,7 +11,7 @@ public enum WorkspaceSection: String, CaseIterable, Identifiable {
 
     public var iconName: String {
         switch self {
-        case .play: return "sparkles"
+        case .play: return "moon.stars.fill"
         case .replay: return "play.circle.fill"
         case .artStudio: return "paintpalette.fill"
         }
@@ -35,6 +35,12 @@ public final class AppState: ObservableObject {
     @Published public var soundEnabled: Bool = true {
         didSet { soundEngine.isMuted = !soundEnabled }
     }
+    @Published public var wellnessSettings: PlayWellnessSettings {
+        didSet {
+            saveWellnessSettings()
+            applyWellnessSettings()
+        }
+    }
     @Published public var lastExitNotice: String?
     @Published public var renamingSession: TypingSession?
     @Published public var renameDraft: String = ""
@@ -46,14 +52,20 @@ public final class AppState: ObservableObject {
     public let replayModel = ReplayViewModel()
     public let artStudioModel = ArtStudioViewModel()
 
-    private let triggerEngine = TriggerEngine()
+    private let triggerEngine = TriggerEngine(specialCooldown: 0.65)
+    private let sessionPacer = SessionPacer(totalDuration: 300.0, windDownDuration: 60.0)
     private var activeSessionStart: Date?
     private var activeSessionStartUptime: TimeInterval = 0
     private var recordedEvents: [KeystrokeEvent] = []
     private var shieldWindows: [NSWindow] = []
     private var accessibilityPollTimer: Timer?
+    private var phasePollTimer: Timer?
+
+    private static let settingsDefaultsKey = "com.ethitypingapp.wellnessSettings.v1"
 
     public init() {
+        self.wellnessSettings = Self.loadWellnessSettings()
+        applyWellnessSettings()
         refreshAccessibilityStatus()
         loadSessions()
         wireLockCallbacks()
@@ -67,6 +79,35 @@ public final class AppState: ObservableObject {
         return sessions.first
     }
 
+    public var dailyPlaySummary: DailyPlaySummary {
+        DailyPlaySummary.compute(from: sessions)
+    }
+
+    public var isCurrentlyBedtimeHours: Bool {
+        wellnessSettings.isWithinBedtimeHours()
+    }
+
+    private func applyWellnessSettings() {
+        soundEngine.maxVolume = wellnessSettings.maxVolume
+        let nightAmber = wellnessSettings.isWithinBedtimeHours()
+        liveWorld.configure(settings: wellnessSettings, nightAmberActive: nightAmber)
+        replayModel.world.configure(settings: wellnessSettings, nightAmberActive: false)
+    }
+
+    private func saveWellnessSettings() {
+        if let data = try? JSONEncoder().encode(wellnessSettings) {
+            UserDefaults.standard.set(data, forKey: Self.settingsDefaultsKey)
+        }
+    }
+
+    private static func loadWellnessSettings() -> PlayWellnessSettings {
+        guard let data = UserDefaults.standard.data(forKey: settingsDefaultsKey),
+              let decoded = try? JSONDecoder().decode(PlayWellnessSettings.self, from: data) else {
+            return PlayWellnessSettings()
+        }
+        return decoded
+    }
+
     private func wireLockCallbacks() {
         lockManager.onKeyDown = { [weak self] captured in
             Task { @MainActor in
@@ -75,13 +116,19 @@ public final class AppState: ObservableObject {
         }
         lockManager.onSpecialSystemKey = { [weak self] in
             Task { @MainActor in
-                self?.liveWorld.spawnRainbowCelebration()
-                self?.soundEngine.playEffect(.rainbowBurst)
+                guard let self, self.isPlaySessionActive else { return }
+                self.liveWorld.spawnSleepyTwinkle(normX: 0.5)
+                self.soundEngine.playLullabyTwinkle()
             }
         }
         lockManager.onParentExit = { [weak self] reason in
             Task { @MainActor in
                 self?.endPlaySession(reason: reason)
+            }
+        }
+        lockManager.onManualWindDown = { [weak self] in
+            Task { @MainActor in
+                self?.triggerManualWindDown()
             }
         }
     }
@@ -116,10 +163,20 @@ public final class AppState: ObservableObject {
         guard !isPlaySessionActive else { return }
         refreshAccessibilityStatus()
 
+        let now = Date()
+        let nightAmber = wellnessSettings.isWithinBedtimeHours(date: now)
+        let effectiveDuration = wellnessSettings.effectiveSessionSeconds(at: now)
+        let effectiveWindDown = TimeInterval(min(wellnessSettings.windDownSeconds, nightAmber ? 45 : wellnessSettings.windDownSeconds))
+
         liveWorld.reset()
+        liveWorld.configure(settings: wellnessSettings, nightAmberActive: nightAmber)
         triggerEngine.reset()
+        sessionPacer.reset(totalDuration: effectiveDuration, windDownDuration: effectiveWindDown)
+        soundEngine.windDownAttenuation = 0.0
+        soundEngine.maxVolume = wellnessSettings.maxVolume
+
         recordedEvents.removeAll()
-        activeSessionStart = Date()
+        activeSessionStart = now
         activeSessionStartUptime = ProcessInfo.processInfo.systemUptime
         lastExitNotice = nil
 
@@ -143,7 +200,7 @@ public final class AppState: ObservableObject {
             win.level = .screenSaver
             win.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
             win.isOpaque = true
-            win.backgroundColor = NSColor(red: 0.42, green: 0.78, blue: 0.99, alpha: 1.0)
+            win.backgroundColor = NSColor(red: 0.14, green: 0.18, blue: 0.34, alpha: 1.0)
             win.hidesOnDeactivate = false
             win.isReleasedWhenClosed = false
 
@@ -155,7 +212,6 @@ public final class AppState: ObservableObject {
                 )
                 win.contentView = NSHostingView(rootView: rootView)
             } else {
-                // Secondary display shielding view so toddler cannot click other apps
                 let shieldView = SecondaryDisplayShieldView()
                 win.contentView = NSHostingView(rootView: shieldView)
             }
@@ -164,11 +220,35 @@ public final class AppState: ObservableObject {
             shieldWindows.append(win)
         }
 
+        // Start gentle phase timer for sunset wind-down & goodnight transition
+        phasePollTimer?.invalidate()
+        phasePollTimer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in
+            Task { @MainActor in
+                self?.updateActivePhase()
+            }
+        }
+        updateActivePhase()
+
         NSApp.activate(ignoringOtherApps: true)
         if let mainShield = shieldWindows.first {
             mainShield.makeKeyAndOrderFront(nil)
         }
-        soundEngine.playEffect(.rainbowBurst)
+        soundEngine.playLullabyTwinkle()
+    }
+
+    public func triggerManualWindDown() {
+        guard isPlaySessionActive else { return }
+        let elapsed = max(0, ProcessInfo.processInfo.systemUptime - activeSessionStartUptime)
+        sessionPacer.triggerManualWindDown(at: elapsed, duration: 30.0)
+        updateActivePhase()
+    }
+
+    private func updateActivePhase() {
+        guard isPlaySessionActive else { return }
+        let elapsed = max(0, ProcessInfo.processInfo.systemUptime - activeSessionStartUptime)
+        let snap = sessionPacer.snapshot(at: elapsed)
+        liveWorld.updatePhase(snap)
+        soundEngine.windDownAttenuation = Float(snap.windDownProgress)
     }
 
     private func handleLiveKeyDown(_ captured: CapturedKeyEvent) {
@@ -199,18 +279,45 @@ public final class AppState: ObservableObject {
             effect: effect
         )
 
+        // Always record 100% of keystrokes locally for Replay & Abstract Art
         recordedEvents.append(event)
-        liveWorld.spawnEvent(event)
 
-        // Musical marimba note on every keystroke + special animal/vehicle sound!
-        soundEngine.playNote(for: captured.keyCode)
-        if effect != .letterJump {
+        // Apply research-backed sensory pacing & goodnight phase limits
+        let allowance = sessionPacer.evaluateSensoryOutput(
+            at: offset,
+            effect: effect,
+            profile: wellnessSettings.sensoryProfile
+        )
+
+        if allowance.isLullabyOnly {
+            liveWorld.spawnSleepyTwinkle(normX: event.normX)
+            soundEngine.playLullabyTwinkle()
+            return
+        }
+
+        if allowance.allowVisualSpawn {
+            liveWorld.spawnEvent(event)
+        }
+
+        if allowance.allowNoteSound {
+            if captured.simultaneousKeys >= 2 {
+                soundEngine.playWarmChord(for: captured.keyCode)
+            } else {
+                soundEngine.playNote(for: captured.keyCode)
+            }
+        }
+
+        if allowance.allowSpecialSound && effect != .letterJump {
             soundEngine.playEffect(effect)
         }
     }
 
     public func endPlaySession(reason: ExitReason) {
         guard isPlaySessionActive else { return }
+
+        phasePollTimer?.invalidate()
+        phasePollTimer = nil
+        soundEngine.windDownAttenuation = 0.0
 
         lockManager.disengageLock()
         isFullLockActive = false
@@ -222,8 +329,7 @@ public final class AppState: ObservableObject {
         }
         shieldWindows.removeAll()
 
-        // Strip the trailing "e", "x", "i" characters if exited by typing "exit"
-        // ("t" was intercepted before recording, so remove up to 3 trailing e-x-i events)
+        // Strip trailing "e", "x", "i" when exited via typed "exit"
         var finalEvents = recordedEvents
         if reason == .typedSequence && finalEvents.count >= 3 {
             let tail = finalEvents.suffix(3).map { $0.displayLabel.lowercased() }
@@ -269,7 +375,6 @@ public final class AppState: ObservableObject {
         loadSessions()
     }
 
-    /// Creates a fun synthetic toddler play session so parents can preview Replay & Abstract Art immediately.
     public func createSampleSession() {
         let start = Date().addingTimeInterval(-90)
         let sampleKeySequence: [(UInt16, Int)] = [
@@ -281,7 +386,7 @@ public final class AppState: ObservableObject {
             (8, 2), (0, 1), (1, 2), (4, 1), (38, 1), (46, 2), (49, 3), (15, 1), (17, 2)
         ]
 
-        let localTrigger = TriggerEngine(specialCooldown: 0.25)
+        let localTrigger = TriggerEngine(specialCooldown: 0.45)
         var t: TimeInterval = 0.2
         var events: [KeystrokeEvent] = []
         for (idx, item) in sampleKeySequence.enumerated() {
@@ -304,7 +409,7 @@ public final class AppState: ObservableObject {
                 normY: info.normY,
                 effect: effect
             ))
-            t += (idx % 5 == 0) ? 0.65 : 0.22
+            t += (idx % 5 == 0) ? 0.65 : 0.26
         }
 
         let session = TypingSession(
@@ -320,6 +425,7 @@ public final class AppState: ObservableObject {
 
     public func cleanupOnTerminate() {
         accessibilityPollTimer?.invalidate()
+        phasePollTimer?.invalidate()
         lockManager.disengageLock()
         soundEngine.stop()
     }
@@ -330,19 +436,19 @@ private struct SecondaryDisplayShieldView: View {
         ZStack {
             LinearGradient(
                 colors: [
-                    Color(red: 0.42, green: 0.78, blue: 0.99),
-                    Color(red: 0.68, green: 0.90, blue: 1.00)
+                    Color(red: 0.14, green: 0.18, blue: 0.34),
+                    Color(red: 0.24, green: 0.26, blue: 0.44)
                 ],
                 startPoint: .top,
                 endPoint: .bottom
             )
             VStack(spacing: 10) {
-                Image(systemName: "lock.shield.fill")
-                    .font(.system(size: 44))
-                    .foregroundColor(.white.opacity(0.65))
-                Text("Ethi Play Mode Active on Primary Screen")
-                    .font(.system(size: 18, weight: .semibold, design: .rounded))
-                    .foregroundColor(.white.opacity(0.75))
+                Image(systemName: "moon.stars.fill")
+                    .font(.system(size: 42))
+                    .foregroundColor(Color(red: 1.0, green: 0.94, blue: 0.76).opacity(0.65))
+                Text("Ethi Storytime Mode Active on Primary Screen")
+                    .font(.system(size: 16, weight: .medium, design: .rounded))
+                    .foregroundColor(.white.opacity(0.72))
             }
         }
         .ignoresSafeArea()

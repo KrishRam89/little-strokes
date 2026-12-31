@@ -98,6 +98,17 @@ public final class ExitDetector: @unchecked Sendable {
         return nil
     }
 
+    /// Checks the parent manual wind-down shortcut: Ctrl + Option + Cmd + W
+    public static func isManualWindDownShortcut(
+        keyCode: UInt16,
+        character: String,
+        modifiers: KeyModifierFlags
+    ) -> Bool {
+        let requiredMods: KeyModifierFlags = [.control, .option, .command]
+        let isWKey = (keyCode == 13) || (character.lowercased() == "w")
+        return modifiers.contains(requiredMods) && isWKey
+    }
+
     private static func letterFromKeyCode(_ keyCode: UInt16) -> Character? {
         switch keyCode {
         case 14: return "e"

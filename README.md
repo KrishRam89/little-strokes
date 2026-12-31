@@ -1,82 +1,70 @@
-# Ethi Typing App 🚗🐑🎨
+# Ethi Typing App 🌙🐑🚗🎨
 
-An open-source, toddler-safe macOS keyboard playground that lets little hands type freely without accidentally switching apps or deleting files — while turning every typing session into **replayable animations** and **print-ready abstract art** based on how their hands moved across the keyboard.
-
----
-
-## Features
-
-- **Toddler-Safe macOS Lockdown**
-  - Uses a system-level `CGEventTap` + macOS Kiosk presentation mode across **all connected displays**.
-  - Blocks `Cmd+Tab`, `Cmd+Q`, `Cmd+Space` (Spotlight), `Cmd+Delete`, Mission Control, Force Quit, the Dock, Menu Bar, and media/function keys.
-  - **Note on macOS hardware:** The physical Power / Touch ID button is hardware-controlled by macOS and cannot be blocked by software (pressing it safely locks the screen).
-
-- **Two Reliable Parent Exits**
-  - Type **`exit`** in sequence (case-insensitive, resilient to prior toddler mashing), **OR**
-  - Press **`Ctrl + Option + Cmd + Q`** (`⌃⌥⌘Q`) to exit immediately.
-  - Exited `"exit"` keystrokes are automatically trimmed from the saved session so the replay and artwork remain 100% pure toddler typing.
-
-- **Playful Animated World & Synthesized Sounds**
-  - **Jumping Letter Characters:** Every key launches a cartoon letter with googly eyes, kicking arms/legs, squash-and-stretch bounce physics, confetti bursts, and a warm pentatonic marimba note.
-  - **Cars, Sheep & Animal Surprises:** Zero external audio assets — all sounds are synthesized in real time with `AVAudioEngine`:
-    - `C` / `C+A` / `Space` → Zooming **Car** (*Vroom! Beep-Beep!*)
-    - `S` / `S+H` / Palm Smash → Bouncy **Fluffy Sheep** & **Sheep Flock** (*Baaaa!*)
-    - `F` / `F+T` → **Fire Truck** (*Wee-Ooo!*)
-    - `B` / `B+U` → **Happy Bus** (*Honk-Honk!*)
-    - `T` / `T+R` → **Choo-Choo Train** (*Choo-Choo!*)
-    - `M` / `M+O` → **Cow** (*Moooo!*), `Q` / `Q+U` → **Duck** (*Quack-Quack!*), `D` / `D+O` → **Puppy** (*Woof!*), `K` / `M+E` → **Kitty** (*Meow!*), `G` / `R+I` → **Frog** (*Ribbit!*), `L` → **Lion** (*Roar!*), `E` → **Elephant** (*Pawooo!*)
-    - **Multi-key toddler palm smashes** automatically trigger vehicle & animal parades!
-
-- **Local Session Storage & Replay Studio**
-  - Every session is saved locally as JSON in `~/Library/Application Support/EthiTypingApp/Sessions/`.
-  - Replay any session at `0.5×`, `1×`, `2×`, or `4×` speed with a live **keyboard heatmap & hand-movement trail**.
-
-- **Generative Abstract Art Studio**
-  - Maps physical Mac keyboard `(x, y)` coordinates, typing velocity, pauses, palm smashes, and hand leaps into **5 distinct generative art styles**:
-    1. **Kinetic Ribbons** — calligraphic hand trails modulated by typing speed
-    2. **Constellation Web** — celestial network connecting leaps and chord bursts
-    3. **Watercolor Blooms** — layered organic ink washes & velocity splatter
-    4. **Bauhaus Rhythm** — modernist geometry driven by left-hand vs. right-hand balance
-    5. **Topographic Waves** — elevation contours rising from favorite keyboard hotspots
-  - 6 curated color palettes, optional archival **Gallery Mat Frame & Plaque**, infinite seed variations, and **3000×2000 print-ready PNG export**.
+An open-source, **child-development-informed**, toddler-safe macOS keyboard playground that lets little hands explore typing safely without switching apps or deleting files — designed around dreamy bedtime picture-book aesthetics, anti-overstimulation safeguards, and generative abstract art from your child's keyboard hand movements.
 
 ---
 
-## Requirements
+## Child-Development Research & Anti-Addiction Safeguards
 
-- **macOS 14 (Sonoma) or newer**
-- **Swift 5.9+** (Xcode or macOS Command Line Tools)
+Ethi Typing App is intentionally engineered to avoid overstimulation and addictive reward loops, guided by pediatric and developmental psychology research:
 
-## Quick Start
+1. **Zero Variable-Ratio ("Slot Machine") Randomness** *(Skinnerian Reinforcement / Montessori Cause-and-Effect)*
+   - Every key and combination is **100% deterministic**: `C` / `C+A` / `Space` always brings the friendly red Car; `S` / `S+H` / `Return` always brings the fluffy Sheep; `F` always brings the Fire Truck; `M` always brings the Cow. No unpredictable jackpots or escalating novelty loops.
+2. **Low-Stimulation "Calm Storybook" Pacing** *(Lillard & Peterson, Pediatrics 2011 & 2015; AAP)*
+   - Research shows fast-paced, visually chaotic media temporarily depletes young children's executive function, whereas slow, calm pacing does not.
+   - Uses warm matte picture-book tones, unhurried motion, zero confetti explosions or flashing lights, strict on-screen object caps (max 5 letters / 2 vehicles / 3 animals), and an **anti-mash sensory throttle** (all raw keystrokes are still recorded locally for replay & art, while visual/audio output stays calm and paced).
+3. **Natural "Sunset & Goodnight" Wind-Down** *(Toddler Transition Science)*
+   - Abruptly closing a screen causes toddler meltdowns. Instead, a configurable short timer (default **5 minutes**) transitions smoothly into a 60-second twilight wind-down where the sky deepens, characters slow down, and the sheep & car go to sleep (*"Goodnight, sheep. Goodnight, car. All done!"*). Once asleep, keys stop spawning new characters and only play a hushed lullaby twinkle.
+   - Press **`Ctrl + Option + Cmd + W`** (`⌃⌥⌘W`) anytime to trigger a gentle 30-second goodnight wind-down on demand.
+4. **Evening Bedtime Circadian Guard** *(PASTI Clinical Trials / AAP Sleep Guidance)*
+   - Configurable quiet evening window (default **7:00 PM – 7:00 AM**) that reminds parents of bedtime screen guidance, applies a warm amber low-blue-light filter, and caps sessions to 3 minutes.
+5. **Subtle Parent Co-Play Prompts** *(AAP Joint Media Engagement)*
+   - Displays quiet, low-contrast conversation cues at the top edge (*"Ask: What sound does the fluffy sheep make? Baaaa!"*) to encourage sitting together and talking — the primary way 18–24 month toddlers learn language.
 
-### 1. Build the macOS `.app` bundle
+---
+
+## Dreamy Bedtime Story Backgrounds
+
+Switch anytime between 4 illustrated picture-book worlds:
+- **Starry Meadow** — Velvet twilight hills, smiling crescent moon, distant glowing cottage & quiet lane
+- **Sleepy Cloud Castle** — Dusty lavender clouds, dangling paper moon & pastel fairytale turrets
+- **Cozy Moonlit Forest** — Warm indigo pines, glowing full moon, drifting fireflies & mossy forest path
+- **Quiet Harbor** — Calm twilight ocean, steady warm lighthouse lantern & seaside lane
+
+---
+
+## Safety, Controls & Creative Features
+
+- **System-Level Toddler Lockdown:** Uses `CGEventTap` + macOS Kiosk mode across all displays to block `Cmd+Tab`, `Cmd+Q`, `Cmd+Space`, `Cmd+Delete`, Mission Control, Force Quit, Dock, Menu Bar, and media keys. *(Note: macOS hardware Power / Touch ID cannot be blocked by software; pressing it safely locks the screen.)*
+- **Reliable Parent Controls:**
+  - Type **`exit`** in sequence to exit immediately (trailing exit letters are automatically trimmed from the recording)
+  - Press **`⌃⌥⌘Q`** (`Ctrl + Option + Cmd + Q`) to exit immediately
+  - Press **`⌃⌥⌘W`** (`Ctrl + Option + Cmd + W`) to start a gentle 30-second goodnight wind-down
+- **Synthesized Sounds (Zero External Assets):** Built-in ear-safe `AVAudioEngine` synthesizer with warm pentatonic marimba notes, gentle chords for palm smashes, lullaby music-box chimes, car *Vroom/Beep-Beep*, sheep *Baaaa!*, and 10 other friendly animal & vehicle sounds.
+- **Local Session Storage & Replay Studio:** Every session is stored locally as JSON in `~/Library/Application Support/EthiTypingApp/Sessions/` and can be replayed at `0.5×`–`4×` speed with a live keyboard heatmap & hand-movement trail.
+- **Generative Abstract Art Studio:** Transforms your child's keyboard `(x, y)` hand trajectory, speed, pauses, and palm smashes into 5 distinct art styles (*Kinetic Ribbons*, *Constellation Web*, *Watercolor Blooms*, *Bauhaus Rhythm*, *Topographic Waves*) with 6 palettes, optional Gallery Mat Frame, and **3000×2000 print-ready PNG export**.
+
+---
+
+## Build & Run
+
+- **Requirements:** macOS 14 (Sonoma) or newer, Swift 5.9+ (Xcode or Command Line Tools)
+
 ```bash
 chmod +x scripts/build-app.sh
 ./scripts/build-app.sh
-```
-
-### 2. Launch the app
-```bash
 open dist/EthiTypingApp.app
 ```
-(You can drag `dist/EthiTypingApp.app` into `/Applications` if you'd like!)
 
-### 3. Grant Accessibility Permission (for full system shortcut lockdown)
-1. Click **Open Accessibility Settings** inside the app (or go to **System Settings → Privacy & Security → Accessibility**).
-2. Enable **Ethi Typing App**.
-3. The shield icon turns green (**Full System Lock Ready**).
+Grant **Accessibility** permission once in **System Settings → Privacy & Security → Accessibility** for full system-shortcut blocking.
 
 ### Run Unit Tests
 ```bash
-swift test
+swift test --disable-xctest --enable-swift-testing
 ```
 
 ---
 
-## Privacy
+## Privacy & License
 
-100% offline and local-first. Zero telemetry, zero analytics, zero network calls. All recorded typing sessions and exported artworks stay exclusively on your Mac.
-
-## License
-
-MIT License — see [LICENSE](LICENSE).
+100% offline and local-first. Zero telemetry, zero analytics, zero network calls. Licensed under the [MIT License](LICENSE).

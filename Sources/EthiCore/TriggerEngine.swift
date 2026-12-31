@@ -1,39 +1,22 @@
 import Foundation
 
-/// Decides what fun character, vehicle, or animal sound triggers for each key press
-/// or multi-key combination. Every key press ALSO spawns a jumping letter character!
+/// Deterministic, predictable cause-and-effect trigger engine designed around
+/// Montessori and early-childhood psychology (zero variable-ratio "slot machine"
+/// randomness). Every key and key combination consistently produces the same character.
 public final class TriggerEngine: @unchecked Sendable {
     private var recentKeys: [(label: String, time: TimeInterval)] = []
     private var lastSpecialEffectTime: TimeInterval = -10.0
-    private var chordCycleIndex: Int = 0
 
-    /// Minimum spacing between loud animal/vehicle effects during rapid toddler mashing
+    /// Minimum spacing between special animal/vehicle spawns during rapid tapping.
     private let specialCooldown: TimeInterval
 
-    private static let chordEffects: [PlayEffectKind] = [
-        .car,
-        .sheepFlock,
-        .fireTruck,
-        .cow,
-        .duck,
-        .bus,
-        .sheep,
-        .dog,
-        .train,
-        .cat,
-        .frog,
-        .lion,
-        .elephant
-    ]
-
-    public init(specialCooldown: TimeInterval = 0.35) {
+    public init(specialCooldown: TimeInterval = 0.65) {
         self.specialCooldown = specialCooldown
     }
 
     public func reset() {
         recentKeys.removeAll()
         lastSpecialEffectTime = -10.0
-        chordCycleIndex = 0
     }
 
     public func evaluate(
@@ -47,7 +30,7 @@ public final class TriggerEngine: @unchecked Sendable {
         recentKeys.append((label: upper, time: timestamp))
         recentKeys.removeAll { (timestamp - $0.time) > 0.75 }
 
-        // 1. Named 2-key combinations (either pressed simultaneously or typed back-to-back!)
+        // 1. Consistent 2-key combinations (back-to-back or pressed together)
         if recentKeys.count >= 2 {
             let prev = recentKeys[recentKeys.count - 2].label
             let curr = recentKeys[recentKeys.count - 1].label
@@ -57,47 +40,41 @@ public final class TriggerEngine: @unchecked Sendable {
             }
         }
 
-        // 2. Toddler palm smash / simultaneous multi-key combination (2+ keys pressed together!)
-        if simultaneousKeys >= 2 {
+        // 2. Consistent anchor keys — Space ALWAYS brings a Car, Return ALWAYS brings a Sheep
+        if keyCode == 49 { // Spacebar -> always Car
             if (timestamp - lastSpecialEffectTime) >= specialCooldown {
                 lastSpecialEffectTime = timestamp
-                let effect = Self.chordEffects[chordCycleIndex % Self.chordEffects.count]
-                chordCycleIndex += 1
-                return effect
+                return .car
             }
+            return .letterJump
         }
 
-        // 3. Modifier + key combo (e.g. Shift+S, Option+C, Cmd+anything) -> fun vehicle or animal!
-        if !modifiers.isEmpty && upper.count == 1 {
+        if keyCode == 36 { // Return -> always Fluffy Sheep
             if (timestamp - lastSpecialEffectTime) >= specialCooldown {
                 lastSpecialEffectTime = timestamp
-                if let direct = Self.anchorEffect(for: upper) {
-                    return direct
-                }
-                let effect = Self.chordEffects[(Int(keyCode) + chordCycleIndex) % Self.chordEffects.count]
-                chordCycleIndex += 1
-                return effect
+                return .sheep
             }
+            return .letterJump
         }
 
-        // 4. Spacebar / Enter -> guaranteed fun parade trigger (Cars, Sheep, or Rainbow!)
-        if keyCode == 49 { // Space
+        // 3. Deterministic letter anchors (C = Car, S = Sheep, F = Fire Truck, etc.)
+        if let direct = Self.anchorEffect(for: upper) {
             if (timestamp - lastSpecialEffectTime) >= specialCooldown {
                 lastSpecialEffectTime = timestamp
-                let spaceEffects: [PlayEffectKind] = [.car, .sheep, .rainbowBurst, .fireTruck, .sheepFlock, .bus]
-                let effect = spaceEffects[chordCycleIndex % spaceEffects.count]
-                chordCycleIndex += 1
-                return effect
+                return direct
             }
+            return .letterJump
         }
 
-        // 5. Anchor letter shortcuts (so pressing C brings a Car, S brings a Sheep, etc.!)
-        if let direct = Self.anchorEffect(for: upper), (timestamp - lastSpecialEffectTime) >= specialCooldown {
+        // 4. Multi-key palm smashes on non-anchor keys gently produce a predictable
+        //    left-side = Car / right-side = Sheep mapping (no random jackpot cycling!)
+        if simultaneousKeys >= 2, (timestamp - lastSpecialEffectTime) >= specialCooldown {
+            let info = KeyboardLayout.info(for: keyCode)
             lastSpecialEffectTime = timestamp
-            return direct
+            return info.normX < 0.5 ? .car : .sheep
         }
 
-        // 6. Default: joyful jumping letter character!
+        // 5. Default: gentle jumping letter character
         return .letterJump
     }
 
