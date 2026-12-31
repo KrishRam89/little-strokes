@@ -80,27 +80,27 @@ public struct TahoeAmbientBackdrop: View {
         switch theme {
         case .starryMeadow:
             return [
-                Color(red: 0.24, green: 0.30, blue: 0.56),
-                Color(red: 0.58, green: 0.48, blue: 0.68),
-                Color(red: 0.30, green: 0.48, blue: 0.44)
+                Color(red: 0.76, green: 0.64, blue: 0.82),
+                Color(red: 0.95, green: 0.72, blue: 0.74),
+                Color(red: 0.56, green: 0.81, blue: 0.66)
             ]
         case .sleepyClouds:
             return [
-                Color(red: 0.34, green: 0.28, blue: 0.58),
-                Color(red: 0.76, green: 0.56, blue: 0.68),
-                Color(red: 0.88, green: 0.76, blue: 0.76)
+                Color(red: 0.66, green: 0.56, blue: 0.82),
+                Color(red: 0.94, green: 0.67, blue: 0.74),
+                Color(red: 0.99, green: 0.87, blue: 0.74)
             ]
         case .moonlitForest:
             return [
-                Color(red: 0.14, green: 0.28, blue: 0.40),
-                Color(red: 0.22, green: 0.42, blue: 0.44),
-                Color(red: 0.18, green: 0.34, blue: 0.30)
+                Color(red: 0.25, green: 0.42, blue: 0.58),
+                Color(red: 0.58, green: 0.66, blue: 0.76),
+                Color(red: 0.46, green: 0.73, blue: 0.60)
             ]
         case .quietHarbor:
             return [
-                Color(red: 0.22, green: 0.32, blue: 0.52),
-                Color(red: 0.72, green: 0.58, blue: 0.56),
-                Color(red: 0.24, green: 0.40, blue: 0.54)
+                Color(red: 0.94, green: 0.63, blue: 0.67),
+                Color(red: 0.99, green: 0.90, blue: 0.64),
+                Color(red: 0.25, green: 0.46, blue: 0.72)
             ]
         }
     }

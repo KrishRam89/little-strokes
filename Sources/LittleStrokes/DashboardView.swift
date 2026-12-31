@@ -726,13 +726,13 @@ private struct StorybookThemeTile: View {
     private var gradientColors: [Color] {
         switch theme {
         case .starryMeadow:
-            return [Color(red: 0.16, green: 0.21, blue: 0.40), Color(red: 0.64, green: 0.55, blue: 0.66), Color(red: 0.22, green: 0.37, blue: 0.33)]
+            return [Color(red: 0.76, green: 0.64, blue: 0.82), Color(red: 0.99, green: 0.88, blue: 0.68), Color(red: 0.56, green: 0.81, blue: 0.66)]
         case .sleepyClouds:
-            return [Color(red: 0.20, green: 0.18, blue: 0.38), Color(red: 0.76, green: 0.56, blue: 0.65), Color(red: 0.76, green: 0.70, blue: 0.84)]
+            return [Color(red: 0.66, green: 0.56, blue: 0.82), Color(red: 0.94, green: 0.67, blue: 0.74), Color(red: 0.96, green: 0.93, blue: 0.97)]
         case .moonlitForest:
-            return [Color(red: 0.10, green: 0.18, blue: 0.28), Color(red: 0.22, green: 0.38, blue: 0.42), Color(red: 0.15, green: 0.31, blue: 0.27)]
+            return [Color(red: 0.25, green: 0.42, blue: 0.58), Color(red: 0.96, green: 0.84, blue: 0.70), Color(red: 0.34, green: 0.62, blue: 0.57)]
         case .quietHarbor:
-            return [Color(red: 0.18, green: 0.25, blue: 0.42), Color(red: 0.82, green: 0.66, blue: 0.60), Color(red: 0.18, green: 0.30, blue: 0.44)]
+            return [Color(red: 0.94, green: 0.63, blue: 0.67), Color(red: 0.99, green: 0.90, blue: 0.64), Color(red: 0.25, green: 0.46, blue: 0.72)]
         }
     }
 
