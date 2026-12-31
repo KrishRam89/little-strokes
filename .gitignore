@@ -1,0 +1,21 @@
+# Swift Package Manager & Xcode
+.build/
+.swiftpm/
+*.xcodeproj
+*.xcworkspace
+DerivedData/
+dist/
+*.app/
+*.dmg
+
+# macOS
+.DS_Store
+._*
+.Spotlight-V100
+.Trashes
+Thumbs.db
+
+# Local exports / scratch
+exports/
+*.png
+!docs/*.png
