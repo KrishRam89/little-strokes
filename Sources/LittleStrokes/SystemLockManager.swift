@@ -1,6 +1,6 @@
 import AppKit
 import ApplicationServices
-import EthiCore
+import LittleStrokesCore
 
 public struct CapturedKeyEvent: Sendable {
     public let keyCode: UInt16

@@ -2,29 +2,29 @@
 import PackageDescription
 
 let package = Package(
-    name: "EthiTypingApp",
+    name: "LittleStrokes",
     platforms: [
         .macOS(.v14)
     ],
     products: [
         .library(
-            name: "EthiCore",
-            targets: ["EthiCore"]
+            name: "LittleStrokesCore",
+            targets: ["LittleStrokesCore"]
         ),
         .executable(
-            name: "EthiTypingApp",
-            targets: ["EthiTypingApp"]
+            name: "LittleStrokes",
+            targets: ["LittleStrokes"]
         )
     ],
     targets: [
         .target(
-            name: "EthiCore",
-            path: "Sources/EthiCore"
+            name: "LittleStrokesCore",
+            path: "Sources/LittleStrokesCore"
         ),
         .executableTarget(
-            name: "EthiTypingApp",
-            dependencies: ["EthiCore"],
-            path: "Sources/EthiTypingApp",
+            name: "LittleStrokes",
+            dependencies: ["LittleStrokesCore"],
+            path: "Sources/LittleStrokes",
             linkerSettings: [
                 .linkedFramework("AppKit"),
                 .linkedFramework("SwiftUI"),
@@ -35,9 +35,9 @@ let package = Package(
             ]
         ),
         .testTarget(
-            name: "EthiCoreTests",
-            dependencies: ["EthiCore"],
-            path: "Tests/EthiCoreTests"
+            name: "LittleStrokesCoreTests",
+            dependencies: ["LittleStrokesCore"],
+            path: "Tests/LittleStrokesCoreTests"
         )
     ]
 )

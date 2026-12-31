@@ -1,9 +1,9 @@
 import Foundation
 import Testing
-@testable import EthiCore
+@testable import LittleStrokesCore
 
-@Suite("EthiCore Tests")
-struct EthiCoreTests {
+@Suite("LittleStrokesCore Tests")
+struct LittleStrokesCoreTests {
 
     // MARK: - ExitDetector & Parent Control Tests
 
@@ -191,7 +191,7 @@ struct EthiCoreTests {
     @Test("Local session persistence saves, loads, renames, and deletes cleanly")
     func sessionStorePersistenceRoundTrip() throws {
         let tempDir = FileManager.default.temporaryDirectory
-            .appendingPathComponent("EthiTests-\(UUID().uuidString)", isDirectory: true)
+            .appendingPathComponent("LittleStrokesTests-\(UUID().uuidString)", isDirectory: true)
         defer { try? FileManager.default.removeItem(at: tempDir) }
 
         let store = SessionStore(directoryURL: tempDir)

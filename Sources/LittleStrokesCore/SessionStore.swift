@@ -14,8 +14,24 @@ public final class SessionStore: @unchecked Sendable {
             let appSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
                 ?? URL(fileURLWithPath: NSTemporaryDirectory())
             self.directoryURL = appSupport
+                .appendingPathComponent("LittleStrokes", isDirectory: true)
+                .appendingPathComponent("Sessions", isDirectory: true)
+
+            // Seamlessly migrate any sessions saved under the previous EthiTypingApp folder
+            let legacyDir = appSupport
                 .appendingPathComponent("EthiTypingApp", isDirectory: true)
                 .appendingPathComponent("Sessions", isDirectory: true)
+            if FileManager.default.fileExists(atPath: legacyDir.path) {
+                try? FileManager.default.createDirectory(at: self.directoryURL, withIntermediateDirectories: true)
+                if let legacyFiles = try? FileManager.default.contentsOfDirectory(at: legacyDir, includingPropertiesForKeys: nil) {
+                    for src in legacyFiles where src.pathExtension.lowercased() == "json" {
+                        let dst = self.directoryURL.appendingPathComponent(src.lastPathComponent)
+                        if !FileManager.default.fileExists(atPath: dst.path) {
+                            try? FileManager.default.copyItem(at: src, to: dst)
+                        }
+                    }
+                }
+            }
         }
 
         let enc = JSONEncoder()

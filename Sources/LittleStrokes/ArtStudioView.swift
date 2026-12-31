@@ -1,7 +1,7 @@
 import SwiftUI
 import AppKit
 import UniformTypeIdentifiers
-import EthiCore
+import LittleStrokesCore
 
 @MainActor
 public final class ArtStudioViewModel: ObservableObject {
@@ -45,8 +45,8 @@ public final class ArtStudioViewModel: ObservableObject {
         let safeTitle = session.title
             .replacingOccurrences(of: "[^A-Za-z0-9\\-_ ]", with: "", options: .regularExpression)
             .replacingOccurrences(of: " ", with: "-")
-        panel.nameFieldStringValue = "\(safeTitle)-\(config.style.rawValue).png"
-        panel.title = "Export Abstract Keyboard Art"
+        panel.nameFieldStringValue = "LittleStrokes-\(safeTitle)-\(config.style.rawValue).png"
+        panel.title = "Export LittleStrokes Artwork"
 
         guard panel.runModal() == .OK, let url = panel.url else { return }
 
@@ -64,7 +64,7 @@ public final class ArtStudioViewModel: ObservableObject {
                 if let data {
                     do {
                         try data.write(to: url, options: .atomic)
-                        self?.exportStatus = "Saved to \(url.lastPathComponent)"
+                        self?.exportStatus = "Saved \(url.lastPathComponent)"
                     } catch {
                         self?.exportStatus = "Export failed: \(error.localizedDescription)"
                     }
@@ -86,113 +86,116 @@ public struct ArtStudioView: View {
     }
 
     public var body: some View {
-        HSplitView {
-            // Left: Live High-Res Art Canvas Preview
-            VStack(spacing: 12) {
+        HStack(spacing: 18) {
+            // Left: Museum-Clean Art Preview Stage
+            VStack(spacing: 14) {
                 ZStack {
-                    RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .fill(Color(NSColor.underPageBackgroundColor))
-
                     if let nsImage = model.previewImage {
                         Image(nsImage: nsImage)
                             .resizable()
                             .aspectRatio(contentMode: .fit)
-                            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-                            .shadow(color: Color.black.opacity(0.18), radius: 14, y: 6)
-                            .padding(18)
+                            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                            .shadow(color: Color.black.opacity(0.20), radius: 22, y: 10)
+                            .padding(20)
                     } else {
                         ProgressView("Painting hand movement artwork...")
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .tahoeGlassCard(cornerRadius: 22)
 
-                // Session Hand-Movement Analytics Strip
+                // Compact Frosted Hand-Movement Analytics Bar
                 HStack(spacing: 16) {
-                    StatBadge(title: "Keystrokes", value: "\(session.keystrokeCount)", icon: "keyboard")
-                    StatBadge(title: "Hand Travel", value: String(format: "%.1f×", session.handTravelDistance), icon: "point.topleft.down.to.point.bottomright.curvepath")
-                    StatBadge(title: "Left / Right", value: balanceLabel, icon: "hand.raised.fingers.spread")
-                    StatBadge(title: "Biggest Smash", value: "\(session.maxChordSize) keys", icon: "sparkles")
-                    StatBadge(title: "Cars & Animals", value: "\(session.vehicleCount + session.animalCount)", icon: "car.fill")
+                    StatBadge(title: "Keys", value: "\(session.keystrokeCount)", icon: "keyboard")
+                    StatBadge(title: "Travel", value: String(format: "%.1f×", session.handTravelDistance), icon: "point.topleft.down.to.point.bottomright.curvepath")
+                    StatBadge(title: "Balance", value: balanceLabel, icon: "hand.raised.fingers.spread")
+                    StatBadge(title: "Chord", value: "\(session.maxChordSize) keys", icon: "sparkles")
                 }
-                .padding(.horizontal, 12)
-                .padding(.vertical, 10)
-                .background(Color(NSColor.controlBackgroundColor))
-                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .padding(.horizontal, 18)
+                .padding(.vertical, 11)
+                .tahoeGlassCard(cornerRadius: 16)
             }
-            .padding(16)
-            .frame(minWidth: 460)
 
-            // Right: Art Style & Export Controls
+            // Right: Sleek Frosted Tahoe Inspector Panel
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("Abstract Art Studio")
-                            .font(.title3.bold())
-                        Text("Generates unique art directly from how your child's hands moved across the keyboard.")
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("Art Studio")
+                            .font(.system(.title3, design: .rounded).bold())
+                        Text("Shaped directly by hand movement across the keyboard.")
                             .font(.caption)
                             .foregroundColor(.secondary)
                     }
 
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("Art Style")
-                            .font(.subheadline.weight(.semibold))
+                    // Art Style Selector
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("Style")
+                            .font(.caption.weight(.semibold))
+                            .foregroundColor(.secondary)
                         ForEach(ArtStyle.allCases) { style in
                             Button {
                                 model.config.style = style
                             } label: {
-                                HStack(alignment: .top, spacing: 10) {
+                                HStack(spacing: 10) {
                                     Image(systemName: model.config.style == style ? "checkmark.circle.fill" : "circle")
+                                        .font(.caption)
                                         .foregroundColor(model.config.style == style ? .accentColor : .secondary)
-                                        .padding(.top, 2)
-                                    VStack(alignment: .leading, spacing: 2) {
+                                    VStack(alignment: .leading, spacing: 1) {
                                         Text(style.displayName)
                                             .font(.subheadline.weight(.medium))
                                             .foregroundColor(.primary)
                                         Text(style.subtitle)
                                             .font(.caption2)
                                             .foregroundColor(.secondary)
-                                            .fixedSize(horizontal: false, vertical: true)
+                                            .lineLimit(2)
                                     }
                                     Spacer()
                                 }
-                                .padding(8)
-                                .background(model.config.style == style ? Color.accentColor.opacity(0.10) : Color.clear)
-                                .clipShape(RoundedRectangle(cornerRadius: 8))
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 7)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                        .fill(model.config.style == style ? Color.accentColor.opacity(0.12) : Color.clear)
+                                )
                             }
                             .buttonStyle(.plain)
                         }
                     }
 
-                    Divider()
+                    Divider().opacity(0.4)
 
+                    // Palette Selector
                     VStack(alignment: .leading, spacing: 8) {
-                        Text("Color Palette")
-                            .font(.subheadline.weight(.semibold))
+                        Text("Palette")
+                            .font(.caption.weight(.semibold))
+                            .foregroundColor(.secondary)
                         LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
                             ForEach(ArtPalette.allCases) { palette in
                                 Button {
                                     model.config.palette = palette
                                 } label: {
-                                    VStack(alignment: .leading, spacing: 6) {
+                                    VStack(alignment: .leading, spacing: 5) {
                                         HStack(spacing: 3) {
                                             ForEach(Array(swatches(for: palette).enumerated()), id: \.offset) { _, color in
                                                 Circle()
                                                     .fill(color)
-                                                    .frame(width: 12, height: 12)
+                                                    .frame(width: 11, height: 11)
                                             }
                                         }
                                         Text(palette.displayName)
-                                            .font(.caption.weight(.medium))
+                                            .font(.caption2.weight(.semibold))
                                             .foregroundColor(.primary)
                                             .lineLimit(1)
                                     }
                                     .frame(maxWidth: .infinity, alignment: .leading)
                                     .padding(8)
-                                    .background(model.config.palette == palette ? Color.accentColor.opacity(0.14) : Color(NSColor.controlBackgroundColor))
-                                    .clipShape(RoundedRectangle(cornerRadius: 8))
+                                    .background(
+                                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                            .fill(model.config.palette == palette ? Color.accentColor.opacity(0.14) : Color.primary.opacity(0.04))
+                                    )
                                     .overlay(
-                                        RoundedRectangle(cornerRadius: 8)
-                                            .stroke(model.config.palette == palette ? Color.accentColor : Color.primary.opacity(0.08), lineWidth: 1)
+                                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                            .strokeBorder(model.config.palette == palette ? Color.accentColor.opacity(0.6) : Color.clear, lineWidth: 1)
                                     )
                                 }
                                 .buttonStyle(.plain)
@@ -200,50 +203,65 @@ public struct ArtStudioView: View {
                         }
                     }
 
-                    Divider()
+                    Divider().opacity(0.4)
 
+                    // Frame & Variation
                     VStack(alignment: .leading, spacing: 10) {
-                        Toggle("Gallery Mat Frame & Plaque", isOn: $model.config.includeGalleryFrame)
+                        Toggle("Gallery Mat Frame", isOn: $model.config.includeGalleryFrame)
                             .font(.subheadline.weight(.medium))
 
                         if model.config.includeGalleryFrame {
-                            TextField("Custom Artwork Title (optional)", text: $model.config.customCaption)
+                            TextField("Custom Title (optional)", text: $model.config.customCaption)
                                 .textFieldStyle(.roundedBorder)
                         }
 
                         Button {
                             model.config.seed = UInt64.random(in: 1...999_999)
                         } label: {
-                            Label("New Artistic Variation", systemImage: "wand.and.stars")
+                            Label("New Variation", systemImage: "wand.and.stars")
+                                .font(.subheadline.weight(.medium))
                                 .frame(maxWidth: .infinity)
+                                .padding(.vertical, 8)
+                                .tahoeGlassPill(interactive: true)
                         }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.plain)
                     }
 
-                    Divider()
+                    Divider().opacity(0.4)
 
+                    // Print-Ready Export CTA
                     VStack(alignment: .leading, spacing: 8) {
                         Button {
                             model.exportHighResPNG(for: session)
                         } label: {
-                            Label("Export Print-Ready PNG (3000×2000)", systemImage: "square.and.arrow.down.fill")
+                            Label("Export Print PNG", systemImage: "square.and.arrow.down.fill")
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundColor(.white)
                                 .frame(maxWidth: .infinity)
-                                .padding(.vertical, 4)
+                                .padding(.vertical, 10)
+                                .tahoeGlassPill(tint: Color.accentColor.opacity(0.70), interactive: true)
                         }
-                        .buttonStyle(.borderedProminent)
-                        .controlSize(.large)
+                        .buttonStyle(.plain)
+
+                        Text("3000 × 2000 px archival PNG")
+                            .font(.caption2)
+                            .foregroundColor(.secondary)
+                            .frame(maxWidth: .infinity, alignment: .center)
 
                         if let status = model.exportStatus {
                             Text(status)
                                 .font(.caption)
                                 .foregroundColor(.secondary)
+                                .frame(maxWidth: .infinity, alignment: .center)
                         }
                     }
                 }
-                .padding(16)
+                .padding(18)
             }
-            .frame(minWidth: 270, idealWidth: 295, maxWidth: 330)
+            .frame(width: 280)
+            .tahoeGlassCard(cornerRadius: 22)
         }
+        .padding(20)
         .onAppear {
             model.renderPreview(for: session)
         }

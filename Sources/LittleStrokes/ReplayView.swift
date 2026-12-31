@@ -1,6 +1,6 @@
 import SwiftUI
 import Combine
-import EthiCore
+import LittleStrokesCore
 
 @MainActor
 public final class ReplayViewModel: ObservableObject {
@@ -102,47 +102,47 @@ public struct ReplayView: View {
 
     public var body: some View {
         VStack(spacing: 14) {
+            // Storybook Replay Stage with Floating Tahoe Glass Pill
             ZStack(alignment: .topLeading) {
                 PlayCanvasView(world: model.world, showParentHint: false, isFullLockActive: true)
-                    .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
                     .overlay(
-                        RoundedRectangle(cornerRadius: 16, style: .continuous)
-                            .stroke(Color.primary.opacity(0.12), lineWidth: 1)
+                        RoundedRectangle(cornerRadius: 22, style: .continuous)
+                            .strokeBorder(Color.white.opacity(0.24), lineWidth: 1)
                     )
+                    .shadow(color: Color.black.opacity(0.14), radius: 16, y: 8)
 
                 HStack(spacing: 8) {
                     Image(systemName: model.isPlaying ? "play.fill" : "pause.fill")
                         .font(.caption.bold())
-                    Text("\(session.title) · \(model.nextEventIndex)/\(session.events.count) keys")
+                        .foregroundColor(.white)
+                    Text("\(session.title) · \(model.nextEventIndex)/\(session.events.count)")
                         .font(.caption.weight(.semibold))
+                        .foregroundColor(.white.opacity(0.92))
                 }
-                .padding(.horizontal, 12)
-                .padding(.vertical, 6)
-                .background(.ultraThinMaterial)
-                .clipShape(Capsule())
-                .padding(12)
+                .padding(.horizontal, 13)
+                .padding(.vertical, 7)
+                .tahoeGlassPill(clear: true)
+                .padding(14)
             }
             .frame(minHeight: 300, maxHeight: .infinity)
 
+            // Frosted Keyboard Hand-Movement Heatmap
             KeyboardReplayHeatmapView(
                 events: session.events,
                 playedCount: model.nextEventIndex,
                 activeKeyCodes: model.activeKeyCodes
             )
-            .frame(height: 132)
-            .background(Color(NSColor.controlBackgroundColor))
-            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .stroke(Color.primary.opacity(0.08), lineWidth: 1)
-            )
+            .frame(height: 124)
+            .tahoeGlassCard(cornerRadius: 18)
 
+            // Floating Liquid Glass Transport Bar
             VStack(spacing: 10) {
                 HStack(spacing: 12) {
                     Text(formatTime(model.currentTime))
                         .font(.system(.caption, design: .monospaced))
                         .foregroundColor(.secondary)
-                        .frame(width: 44, alignment: .leading)
+                        .frame(width: 42, alignment: .leading)
 
                     Slider(
                         value: Binding(
@@ -155,23 +155,32 @@ public struct ReplayView: View {
                     Text(formatTime(totalDuration))
                         .font(.system(.caption, design: .monospaced))
                         .foregroundColor(.secondary)
-                        .frame(width: 44, alignment: .trailing)
+                        .frame(width: 42, alignment: .trailing)
                 }
 
-                HStack(spacing: 14) {
+                HStack(spacing: 12) {
                     Button {
                         model.restart()
                     } label: {
-                        Label("Restart", systemImage: "backward.end.fill")
+                        Image(systemName: "backward.end.fill")
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 7)
+                            .tahoeGlassPill(interactive: true)
                     }
+                    .buttonStyle(.plain)
+                    .help("Restart replay")
 
                     Button {
                         model.togglePlayPause(totalDuration: totalDuration)
                     } label: {
-                        Label(model.isPlaying ? "Pause" : "Play Replay", systemImage: model.isPlaying ? "pause.fill" : "play.fill")
-                            .frame(minWidth: 112)
+                        Label(model.isPlaying ? "Pause" : "Play", systemImage: model.isPlaying ? "pause.fill" : "play.fill")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundColor(.white)
+                            .padding(.horizontal, 18)
+                            .padding(.vertical, 7)
+                            .tahoeGlassPill(tint: Color.accentColor.opacity(0.65), interactive: true)
                     }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.plain)
 
                     Spacer()
 
@@ -182,20 +191,25 @@ public struct ReplayView: View {
                         Text("4×").tag(4.0)
                     }
                     .pickerStyle(.segmented)
-                    .frame(width: 210)
+                    .frame(width: 200)
 
-                    Toggle(isOn: $model.muteReplay) {
+                    Button {
+                        model.muteReplay.toggle()
+                    } label: {
                         Image(systemName: model.muteReplay ? "speaker.slash.fill" : "speaker.wave.2.fill")
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 7)
+                            .tahoeGlassPill(interactive: true)
                     }
-                    .toggleStyle(.button)
+                    .buttonStyle(.plain)
                     .help("Mute replay audio")
                 }
             }
-            .padding(12)
-            .background(Color(NSColor.controlBackgroundColor))
-            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .padding(.horizontal, 18)
+            .padding(.vertical, 12)
+            .tahoeGlassCard(cornerRadius: 18)
         }
-        .padding(16)
+        .padding(20)
         .onAppear {
             model.bind(session: session)
         }
@@ -240,7 +254,7 @@ private struct KeyboardReplayHeatmapView: View {
                 let kw: CGFloat = key.keyCode == 49 ? inner.width * 0.24 : inner.width * 0.052
                 let kh: CGFloat = inner.height * 0.135
                 let rect = CGRect(x: cx - kw * 0.5, y: cy - kh * 0.5, width: kw, height: kh)
-                let rounded = Path(roundedRect: rect, cornerRadius: 4)
+                let rounded = Path(roundedRect: rect, cornerRadius: 5)
 
                 let isActive = activeKeyCodes[key.keyCode] != nil
                 let count = counts[key.keyCode] ?? 0
@@ -248,14 +262,14 @@ private struct KeyboardReplayHeatmapView: View {
 
                 let fillColor: Color
                 if isActive {
-                    fillColor = Color.orange
+                    fillColor = Color(red: 0.90, green: 0.52, blue: 0.34)
                 } else if count > 0 {
-                    fillColor = Color.accentColor.opacity(0.22 + heat * 0.65)
+                    fillColor = Color.accentColor.opacity(0.20 + heat * 0.60)
                 } else {
                     fillColor = Color.primary.opacity(0.06)
                 }
                 ctx.fill(rounded, with: .color(fillColor))
-                ctx.stroke(rounded, with: .color(Color.primary.opacity(isActive ? 0.5 : 0.12)), lineWidth: 1)
+                ctx.stroke(rounded, with: .color(Color.white.opacity(isActive ? 0.6 : 0.16)), lineWidth: 0.75)
 
                 let text = Text(key.label.prefix(3))
                     .font(.system(size: 8, weight: .semibold, design: .rounded))
@@ -275,7 +289,7 @@ private struct KeyboardReplayHeatmapView: View {
                 }
                 ctx.stroke(
                     trail,
-                    with: .color(Color.orange.opacity(0.65)),
+                    with: .color(Color(red: 0.92, green: 0.55, blue: 0.36).opacity(0.7)),
                     style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round)
                 )
             }

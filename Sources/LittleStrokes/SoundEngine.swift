@@ -1,6 +1,6 @@
 import Foundation
 import AVFoundation
-import EthiCore
+import LittleStrokesCore
 
 /// Zero-dependency low-latency procedural audio synthesizer built on AVAudioEngine.
 /// Tuned for toddler ear safety with soft envelopes, gentle volume ceiling,

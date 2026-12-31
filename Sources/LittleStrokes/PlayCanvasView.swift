@@ -1,5 +1,5 @@
 import SwiftUI
-import EthiCore
+import LittleStrokesCore
 
 // MARK: - Animated Storybook Entities
 
@@ -490,36 +490,35 @@ public struct PlayCanvasView: View {
                                     HStack(spacing: 7) {
                                         Image(systemName: "bubble.left.and.bubble.right.fill")
                                             .font(.system(size: 10))
-                                            .foregroundColor(Color(red: 1.0, green: 0.92, blue: 0.72).opacity(0.75))
+                                            .foregroundColor(Color(red: 1.0, green: 0.92, blue: 0.72).opacity(0.85))
                                         Text(world.coPlayPrompt)
                                             .font(.system(size: 11, weight: .medium, design: .rounded))
-                                            .foregroundColor(Color.white.opacity(0.78))
+                                            .foregroundColor(Color.white.opacity(0.86))
                                             .lineLimit(2)
                                     }
-                                    .padding(.horizontal, 12)
-                                    .padding(.vertical, 6)
-                                    .background(Color.black.opacity(0.22))
-                                    .clipShape(Capsule())
+                                    .padding(.horizontal, 13)
+                                    .padding(.vertical, 7)
+                                    .tahoeGlassPill(clear: true)
                                 }
 
                                 Spacer()
 
                                 HStack(spacing: 8) {
                                     Circle()
-                                        .fill(isFullLockActive ? Color.green.opacity(0.85) : Color.orange)
+                                        .fill(isFullLockActive ? Color.green.opacity(0.88) : Color.orange)
                                         .frame(width: 7, height: 7)
 
                                     if let remaining = world.remainingSeconds {
                                         Text(formatRemaining(remaining))
                                             .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                                            .foregroundColor(world.phase == .windingDown ? Color(red: 1.0, green: 0.85, blue: 0.55) : Color.white.opacity(0.82))
+                                            .foregroundColor(world.phase == .windingDown ? Color(red: 1.0, green: 0.85, blue: 0.55) : Color.white.opacity(0.88))
                                         Text("·")
-                                            .foregroundColor(.white.opacity(0.4))
+                                            .foregroundColor(.white.opacity(0.45))
                                     }
 
                                     Text("exit · ⌃⌥⌘Q · ⌃⌥⌘W sleep")
                                         .font(.system(size: 11, weight: .medium, design: .rounded))
-                                        .foregroundColor(.white.opacity(0.78))
+                                        .foregroundColor(.white.opacity(0.84))
 
                                     if world.exitProgress > 0 {
                                         HStack(spacing: 3) {
@@ -531,10 +530,9 @@ public struct PlayCanvasView: View {
                                         }
                                     }
                                 }
-                                .padding(.horizontal, 12)
-                                .padding(.vertical, 6)
-                                .background(Color.black.opacity(0.24))
-                                .clipShape(Capsule())
+                                .padding(.horizontal, 13)
+                                .padding(.vertical, 7)
+                                .tahoeGlassPill(clear: true)
                             }
                             .padding(14)
                             Spacer()

@@ -1,11 +1,12 @@
 import SwiftUI
 import AppKit
-import EthiCore
+import LittleStrokesCore
 
 public enum WorkspaceSection: String, CaseIterable, Identifiable {
-    case play = "Play Mode"
+    case play = "Play"
     case replay = "Replay"
-    case artStudio = "Abstract Art"
+    case artStudio = "Art Studio"
+    case settings = "Settings"
 
     public var id: String { rawValue }
 
@@ -14,6 +15,7 @@ public enum WorkspaceSection: String, CaseIterable, Identifiable {
         case .play: return "moon.stars.fill"
         case .replay: return "play.circle.fill"
         case .artStudio: return "paintpalette.fill"
+        case .settings: return "slider.horizontal.3"
         }
     }
 }
@@ -52,6 +54,7 @@ public final class AppState: ObservableObject {
     public let replayModel = ReplayViewModel()
     public let artStudioModel = ArtStudioViewModel()
 
+    public let previewWorld = PlayWorldController()
     private let triggerEngine = TriggerEngine(specialCooldown: 0.65)
     private let sessionPacer = SessionPacer(totalDuration: 300.0, windDownDuration: 60.0)
     private var activeSessionStart: Date?
@@ -61,7 +64,8 @@ public final class AppState: ObservableObject {
     private var accessibilityPollTimer: Timer?
     private var phasePollTimer: Timer?
 
-    private static let settingsDefaultsKey = "com.ethitypingapp.wellnessSettings.v1"
+    private static let settingsDefaultsKey = "com.littlestrokes.wellnessSettings.v1"
+    private static let legacySettingsDefaultsKey = "com.ethitypingapp.wellnessSettings.v1"
 
     public init() {
         self.wellnessSettings = Self.loadWellnessSettings()
@@ -91,6 +95,7 @@ public final class AppState: ObservableObject {
         soundEngine.maxVolume = wellnessSettings.maxVolume
         let nightAmber = wellnessSettings.isWithinBedtimeHours()
         liveWorld.configure(settings: wellnessSettings, nightAmberActive: nightAmber)
+        previewWorld.configure(settings: wellnessSettings, nightAmberActive: false)
         replayModel.world.configure(settings: wellnessSettings, nightAmberActive: false)
     }
 
@@ -101,11 +106,15 @@ public final class AppState: ObservableObject {
     }
 
     private static func loadWellnessSettings() -> PlayWellnessSettings {
-        guard let data = UserDefaults.standard.data(forKey: settingsDefaultsKey),
-              let decoded = try? JSONDecoder().decode(PlayWellnessSettings.self, from: data) else {
-            return PlayWellnessSettings()
+        if let data = UserDefaults.standard.data(forKey: settingsDefaultsKey),
+           let decoded = try? JSONDecoder().decode(PlayWellnessSettings.self, from: data) {
+            return decoded
         }
-        return decoded
+        if let legacyData = UserDefaults.standard.data(forKey: legacySettingsDefaultsKey),
+           let decoded = try? JSONDecoder().decode(PlayWellnessSettings.self, from: legacyData) {
+            return decoded
+        }
+        return PlayWellnessSettings()
     }
 
     private func wireLockCallbacks() {
@@ -446,7 +455,7 @@ private struct SecondaryDisplayShieldView: View {
                 Image(systemName: "moon.stars.fill")
                     .font(.system(size: 42))
                     .foregroundColor(Color(red: 1.0, green: 0.94, blue: 0.76).opacity(0.65))
-                Text("Ethi Storytime Mode Active on Primary Screen")
+                Text("LittleStrokes Storytime Active on Primary Screen")
                     .font(.system(size: 16, weight: .medium, design: .rounded))
                     .foregroundColor(.white.opacity(0.72))
             }
